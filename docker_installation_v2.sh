@@ -5,20 +5,20 @@ set -e
 
 # Update system packages
 update_system() {
-    echo "Updating system packages..."
-    sudo apt update
-    sudo apt upgrade -y
+    echo "[1/7] Updating system packages..."
+    sudo apt-get update
+    sudo apt-get upgrade -y
 }
 
 # Install required dependencies
 install_dependencies() {
-    echo "Installing dependencies..."
-    sudo apt install -y ca-certificates curl
+    echo "[2/7] Installing dependencies..."
+    sudo apt-get install -y ca-certificates curl
 }
 
 # Add Docker's official GPG key
 add_docker_gpg_key() {
-    echo "Adding Docker GPG key..."
+    echo "[3/7] Adding Docker GPG key..."
 
     sudo install -m 0755 -d /etc/apt/keyrings
 
@@ -31,25 +31,35 @@ add_docker_gpg_key() {
 
 # Add Docker's official APT repository
 add_docker_repo() {
-    echo "Adding Docker APT repository..."
+    echo "[4/7] Adding Docker APT repository..."
+
+    . /etc/os-release
+
+    DOCKER_CODENAME="${UBUNTU_CODENAME:-$VERSION_CODENAME}"
+    DOCKER_ARCH=$(dpkg --print-architecture)
+
+    if [[ -z "$DOCKER_CODENAME" ]]; then
+        echo "Error: Unable to determine Ubuntu codename."
+        exit 1
+    fi
 
     sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<EOF
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
-Suites: $(. /etc/os-release && echo "\${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Suites: ${DOCKER_CODENAME}
 Components: stable
-Architectures: $(dpkg --print-architecture)
+Architectures: ${DOCKER_ARCH}
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
 
-    sudo apt update
+    sudo apt-get update
 }
 
 # Install Docker Engine and plugins
 install_docker() {
-    echo "Installing Docker Engine..."
+    echo "[5/7] Installing Docker Engine..."
 
-    sudo apt install -y \
+    sudo apt-get install -y \
         docker-ce \
         docker-ce-cli \
         containerd.io \
@@ -59,7 +69,7 @@ install_docker() {
 
 # Enable and start Docker service
 start_docker() {
-    echo "Enabling and starting Docker..."
+    echo "[6/7] Enabling and starting Docker service..."
 
     sudo systemctl enable docker
     sudo systemctl start docker
@@ -67,16 +77,20 @@ start_docker() {
 
 # Verify Docker installation
 verify_docker() {
-    echo "Verifying Docker installation..."
+    echo "[7/7] Verifying Docker installation..."
 
-    sudo systemctl status docker --no-pager
+    if ! sudo systemctl is-active --quiet docker; then
+        echo "Error: Docker service is not running."
+        sudo systemctl status docker --no-pager
+        exit 1
+    fi
 
     echo ""
-    echo "Docker version:"
+    echo "Docker Engine:"
     sudo docker --version
 
     echo ""
-    echo "Docker Compose version:"
+    echo "Docker Compose:"
     sudo docker compose version
 
     echo ""
@@ -85,14 +99,16 @@ verify_docker() {
     sudo docker run --rm hello-world
 
     echo ""
-    echo "Docker installation completed successfully!"
+    echo "======================================"
+    echo " Docker installed successfully!"
+    echo "======================================"
 }
 
 # Main installation process
 main() {
-    echo "=================================="
+    echo "======================================"
     echo " Starting Docker Installation"
-    echo "=================================="
+    echo "======================================"
 
     update_system
     install_dependencies
@@ -101,10 +117,6 @@ main() {
     install_docker
     start_docker
     verify_docker
-
-    echo "=================================="
-    echo " Docker Setup Complete!"
-    echo "=================================="
 }
 
 main
